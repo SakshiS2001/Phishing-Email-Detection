@@ -5,6 +5,7 @@ from modules.email_parser import parse_email
 from pathlib import Path
 import uuid
 
+
 app = Flask(__name__)
 
 # Application configuration
@@ -32,6 +33,7 @@ def home():
 
 
 # Email upload page
+
 @app.route("/upload", methods=["GET", "POST"])
 def upload_email():
 
@@ -62,12 +64,20 @@ def upload_email():
 
         file_path = Path(app.config["UPLOAD_FOLDER"]) / stored_name
 
+        # Save uploaded email
         file.save(file_path)
 
-        # Parse the uploaded email
-        email_data = parse_email(file_path)
+        # Parse uploaded email
+        try:
+            email_data = parse_email(file_path)
 
-        # Display extracted information in the terminal
+        except Exception:
+            app.logger.exception("Email parsing failed")
+            file_path.unlink(missing_ok=True)
+            flash("Unable to parse this email file.", "danger")
+            return redirect(url_for("upload_email"))
+
+        # Display extracted information in terminal
         print("\n========== EMAIL ANALYSIS ==========")
 
         for key, value in email_data.items():
@@ -75,9 +85,11 @@ def upload_email():
 
         print("====================================")
 
-        flash("Email uploaded and parsed successfully.", "success")
-
-        return redirect(url_for("upload_email"))
+        # Display extracted information in browser
+        return render_template(
+            "email_results.html",
+            email_data=email_data
+        )
 
     return render_template("email_upload.html")
 
