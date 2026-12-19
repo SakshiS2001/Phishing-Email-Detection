@@ -4,6 +4,7 @@ from werkzeug.utils import secure_filename
 from modules.email_parser import parse_email
 from pathlib import Path
 import uuid
+from modules.header_analyzer import analyze_headers
 
 
 app = Flask(__name__)
@@ -70,6 +71,7 @@ def upload_email():
         # Parse uploaded email
         try:
             email_data = parse_email(file_path)
+            header_analysis = analyze_headers(email_data)
 
         except Exception:
             app.logger.exception("Email parsing failed")
@@ -88,7 +90,8 @@ def upload_email():
         # Display extracted information in browser
         return render_template(
             "email_results.html",
-            email_data=email_data
+            email_data=email_data,
+            header_analysis=header_analysis
         )
 
     return render_template("email_upload.html")

@@ -1,12 +1,13 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Email Analysis Results | PhishGuard</title>
+    <title>PhishGuard | Email Analysis Results</title>
 
+    <!-- Bootstrap CSS -->
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
         rel="stylesheet"
@@ -14,26 +15,39 @@
 
     <style>
         body {
-            background-color: #0b1220;
-            color: #e5e7eb;
+            background-color: #0b1120;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
         }
 
-        .result-card {
-            background-color: #151f30;
-            border: 1px solid #263449;
-            border-radius: 10px;
-            margin-bottom: 20px;
+        .main-container {
+            max-width: 1100px;
+            margin: 40px auto;
         }
 
-        .result-card h5 {
+        .page-title {
             color: #38bdf8;
-            margin-bottom: 18px;
+            font-weight: 700;
+        }
+
+        .analysis-card {
+            background-color: #172033;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            padding: 25px;
+        }
+
+        .section-title {
+            color: #38bdf8;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
         }
 
         .detail-label {
             color: #94a3b8;
-            font-size: 13px;
-            margin-bottom: 4px;
+            font-weight: 600;
         }
 
         .detail-value {
@@ -42,174 +56,292 @@
         }
 
         .email-body {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 15px;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
-            background: #0b1220;
-            padding: 15px;
+        }
+
+        .header-item {
+            background-color: #0f172a;
+            border: 1px solid #334155;
             border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        .table {
+            --bs-table-bg: #172033;
+            --bs-table-color: #e2e8f0;
+            --bs-table-border-color: #334155;
+        }
+
+        .btn-primary {
+            background-color: #0284c7;
+            border-color: #0284c7;
+        }
+
+        .btn-primary:hover {
+            background-color: #0369a1;
+        }
+
+        .muted-text {
+            color: #94a3b8;
         }
     </style>
 </head>
 
 <body>
 
-<div class="container py-5">
+<div class="container main-container">
 
+    <!-- Page Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2>PhishGuard</h2>
-            <p class="text-secondary">Email Analysis Results</p>
-        </div>
-
-        <a href="{{ url_for('upload_email') }}"
-           class="btn btn-outline-info">
-            Upload Another Email
-        </a>
-    </div>
-
-    <!-- Email Header Information -->
-    <div class="result-card p-4">
-
-        <h5> <i class="bi bi-envelope"></i> Email Information </h5>
-
-        <div class="row g-3">
-
-            <div class="col-md-6">
-                <div class="detail-label">From</div>
-                <div class="detail-value">
-                    {{ email_data.from or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">To</div>
-                <div class="detail-value">
-                    {{ email_data.to or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">CC</div>
-                <div class="detail-value">
-                    {{ email_data.cc or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">Subject</div>
-                <div class="detail-value">
-                    {{ email_data.subject or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">Date</div>
-                <div class="detail-value">
-                    {{ email_data.date or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">Reply-To</div>
-                <div class="detail-value">
-                    {{ email_data.reply_to or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">Return-Path</div>
-                <div class="detail-value">
-                    {{ email_data.return_path or "Not available" }}
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="detail-label">Message-ID</div>
-                <div class="detail-value">
-                    {{ email_data.message_id or "Not available" }}
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <!-- Received Headers -->
-    <div class="result-card p-4">
-
-        <h5>Received Headers</h5>
-
-        {% if email_data.received %}
-            {% for header in email_data.received %}
-                <div class="email-body mb-2">{{ header }}</div>
-            {% endfor %}
-        {% else %}
-            <p class="text-secondary">No Received headers found.</p>
-        {% endif %}
-
-    </div>
-
-    <!-- Authentication Results -->
-    <div class="result-card p-4">
-
-        <h5>Authentication Results</h5>
-
-        {% if email_data.authentication_results %}
-            {% for result in email_data.authentication_results %}
-                <div class="email-body mb-2">{{ result }}</div>
-            {% endfor %}
-        {% else %}
-            <p class="text-secondary">
-                No Authentication-Results headers found.
+            <h2 class="page-title">Email Analysis Results</h2>
+            <p class="muted-text">
+                PhishGuard - Phishing Email Detection and Investigation
             </p>
-        {% endif %}
+        </div>
+    </div>
+
+
+    <!-- 1. Email Information -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">1. Email Information</h4>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">From</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.from or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">To</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.to or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">CC</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.cc or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Subject</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.subject or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Date</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.date or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Message-ID</div>
+            <div class="col-md-9 detail-value">
+                {{ email_data.message_id or "Not available" }}
+            </div>
+        </div>
 
     </div>
 
-    <!-- Email Body -->
-    <div class="result-card p-4">
 
-        <h5>Email Body</h5>
+    <!-- 2. Header Security Analysis -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">2. Header Security Analysis</h4>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Sender</div>
+            <div class="col-md-9 detail-value">
+                {{ header_analysis.sender or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Reply-To</div>
+            <div class="col-md-9 detail-value">
+                {{ header_analysis.reply_to or "Not available" }}
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-3 detail-label">Return-Path</div>
+            <div class="col-md-9 detail-value">
+                {{ header_analysis.return_path or "Not available" }}
+            </div>
+        </div>
+
+        <hr class="border-secondary">
+
+        <h5 class="mb-3">Security Findings</h5>
+
+        {% for finding in header_analysis.findings %}
+
+            <div class="alert alert-warning">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <strong>{{ finding.indicator }}</strong>
+
+                    <span class="badge bg-warning text-dark">
+                        {{ finding.severity }}
+                    </span>
+                </div>
+
+                <p class="mb-0 mt-2">
+                    {{ finding.description }}
+                </p>
+            </div>
+
+        {% else %}
+
+            <div class="alert alert-success">
+                No sender or reply-address mismatch detected.
+            </div>
+
+        {% endfor %}
+
+        <p class="muted-text small mb-0">
+            Note: Header mismatches are investigation indicators,
+            not definitive proof of phishing.
+        </p>
+
+    </div>
+
+
+    <!-- 3. Received Headers -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">3. Received Headers</h4>
+
+        {% for header in email_data.received %}
+
+            <div class="header-item">
+                {{ header }}
+            </div>
+
+        {% else %}
+
+            <p class="muted-text">No Received headers found.</p>
+
+        {% endfor %}
+
+    </div>
+
+
+    <!-- 4. Authentication Results -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">4. Authentication Results</h4>
+
+        {% for result in email_data.authentication_results %}
+
+            <div class="header-item">
+                {{ result }}
+            </div>
+
+        {% else %}
+
+            <p class="muted-text">
+                No Authentication-Results header found.
+                SPF, DKIM and DMARC status cannot be determined
+                from this header alone.
+            </p>
+
+        {% endfor %}
+
+    </div>
+
+
+    <!-- 5. Email Body -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">5. Email Body</h4>
 
         <div class="email-body">{{ email_data.body or "No plain-text body found." }}</div>
 
     </div>
 
-    <!-- Attachments -->
-    <div class="result-card p-4">
 
-        <h5>Attachments</h5>
+    <!-- 6. Attachments -->
+    <div class="analysis-card">
+
+        <h4 class="section-title">6. Attachment Information</h4>
 
         {% if email_data.attachments %}
 
             <div class="table-responsive">
-                <table class="table table-dark table-bordered">
+
+                <table class="table table-bordered align-middle">
 
                     <thead>
                         <tr>
                             <th>Filename</th>
                             <th>Content Type</th>
-                            <th>Size (Bytes)</th>
+                            <th>File Size</th>
                         </tr>
                     </thead>
 
                     <tbody>
+
                         {% for attachment in email_data.attachments %}
-                        <tr>
-                            <td>{{ attachment.filename or "Unknown" }}</td>
-                            <td>{{ attachment.content_type }}</td>
-                            <td>{{ attachment.size }}</td>
-                        </tr>
+
+                            <tr>
+                                <td>
+                                    {{ attachment.filename or "Unnamed file" }}
+                                </td>
+
+                                <td>
+                                    {{ attachment.content_type }}
+                                </td>
+
+                                <td>
+                                    {{ attachment.size }} bytes
+                                </td>
+                            </tr>
+
                         {% endfor %}
+
                     </tbody>
 
                 </table>
+
             </div>
 
         {% else %}
 
-            <p class="text-secondary">No attachments found.</p>
+            <p class="muted-text">No attachments found.</p>
 
         {% endif %}
+
+    </div>
+
+
+    <!-- Navigation -->
+    <div class="d-flex justify-content-between mb-5">
+
+        <a href="{{ url_for('upload_email') }}"
+           class="btn btn-primary">
+            <i class="bi bi-upload"></i>
+            Analyze Another Email
+        </a>
+
+        <a href="{{ url_for('home') }}"
+           class="btn btn-outline-light">
+            Back to Dashboard
+        </a>
 
     </div>
 
