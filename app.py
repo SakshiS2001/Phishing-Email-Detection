@@ -215,9 +215,14 @@ def upload_email():
 
         ip_analysis = []
 
+        reserved_ip_count = 0
+
         for ip in ip_addresses:
 
-            # AbuseIPDB reputation lookup
+            # --------------------------------------
+            # STEP 6A: ABUSEIPDB REPUTATION LOOKUP
+            # --------------------------------------
+
             try:
 
                 abuse_result = check_abuseipdb(ip)
@@ -234,7 +239,29 @@ def upload_email():
                     "message": "Unable to retrieve AbuseIPDB results."
                 }
 
-            # IP geolocation lookup
+            # --------------------------------------
+            # STEP 6B: EXCLUDE RESERVED IP ADDRESSES
+            # --------------------------------------
+
+            usage_type = str(
+                abuse_result.get("usage_type") or ""
+            ).strip()
+
+            if usage_type.casefold() == "reserved":
+
+                reserved_ip_count += 1
+
+                app.logger.info(
+                    "Skipping reserved IP address: %s",
+                    ip
+                )
+
+                continue
+
+            # --------------------------------------
+            # STEP 6C: IP GEOLOCATION LOOKUP
+            # --------------------------------------
+
             try:
 
                 geo_result = check_ip_geolocation(ip)
@@ -251,6 +278,10 @@ def upload_email():
                     "message": "Unable to retrieve geolocation results."
                 }
 
+            # --------------------------------------
+            # STEP 6D: STORE DISPLAYABLE IP RESULTS
+            # --------------------------------------
+
             ip_analysis.append({
 
                 "ip": ip,
@@ -260,6 +291,16 @@ def upload_email():
                 "geolocation": geo_result
 
             })
+
+        app.logger.info(
+            "Excluded %s reserved IP addresses.",
+            reserved_ip_count
+        )
+
+        app.logger.info(
+            "Displaying %s IP addresses.",
+            len(ip_analysis)
+        )
 
         # ------------------------------------------
         # STEP 7: DISPLAY RESULTS IN TERMINAL
@@ -289,7 +330,9 @@ def upload_email():
 
             url_analysis=url_analysis,
 
-            ip_analysis=ip_analysis
+            ip_analysis=ip_analysis,
+
+            reserved_ip_count=reserved_ip_count
 
         )
 

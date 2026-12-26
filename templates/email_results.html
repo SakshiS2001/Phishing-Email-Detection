@@ -669,14 +669,28 @@
 
             </div>
 
-        {% else %}
+            
+            {% else %}
 
-            <div class="alert alert-info">
-                No public IP addresses were extracted from the
-                analyzed URLs and Received headers.
-            </div>
+                {% if reserved_ip_count > 0 %}
 
-        {% endif %}
+                    <div class="alert alert-info">
+                        No IP addresses are available for display.
+                        {{ reserved_ip_count }} reserved IP address(es)
+                        were excluded from the analysis results.
+                    </div>
+
+                {% else %}
+
+                    <div class="alert alert-info">
+                        No public IP addresses were extracted from the
+                        analyzed URLs and Received headers.
+                    </div>
+
+                {% endif %}
+
+            {% endif %}
+            
 
         <p class="muted-text small mb-0">
             IP geolocation is approximate and does not identify

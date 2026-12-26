@@ -3,6 +3,7 @@ import os
 import base64
 import ipaddress
 import requests
+import pycountry
 
 from dotenv import load_dotenv
 
@@ -15,11 +16,24 @@ IPWHO_API_KEY = os.getenv("IPWHO_API_KEY")
 
 TIMEOUT = 15
 
+
 def api_error(service, message):
     return {
         "status": "API Error",
         "message": f"{service}: {message}"
     }
+
+def get_country_name(country_code):
+    """Convert ISO country code into a full country name."""
+
+    if not country_code:
+        return None
+
+    country = pycountry.countries.get(
+        alpha_2=country_code.upper()
+    )
+
+    return country.name if country else country_code
 
 # -------------------------------------------------
 # 1. VIRUSTOTAL - URL REPUTATION
@@ -97,6 +111,7 @@ def check_virustotal_url(url):
     except (KeyError, TypeError, ValueError):
         return api_error("VirusTotal", "Invalid API response.")
 
+
 # -------------------------------------------------
 # 2. URLHAUS - MALWARE URL LOOKUP
 # -------------------------------------------------
@@ -166,6 +181,7 @@ def check_urlhaus(url):
     except (KeyError, TypeError, ValueError):
         return api_error("URLhaus", "Invalid API response.")
 
+
 # -------------------------------------------------
 # 3. ABUSEIPDB - IP REPUTATION
 # -------------------------------------------------
@@ -221,27 +237,35 @@ def check_abuseipdb(ip):
 
         data = response.json()["data"]
 
-        score = data.get("abuseConfidenceScore", 0)
+        # Retrieve confidence score and report count separately
+        score = data.get("abuseConfidenceScore") or 0
+        total_reports = data.get("totalReports") or 0
 
-        if score >= 75:
+        # Determine status using BOTH values
+        if total_reports > 0 and score == 0:
+            status = "Reports Found"
+
+        elif score >= 75:
             status = "High Risk"
+
         elif score >= 25:
             status = "Medium Risk"
+
         elif score > 0:
             status = "Low Risk"
+
         else:
-            status = "No Abuse Reports"
+            status = "No Reports Found"
 
         return {
             "status": status,
             "ip": data.get("ipAddress"),
             "confidence_score": score,
-            "country_code": data.get("countryCode"),
-            "country": data.get("countryName"),
+            "country": get_country_name(data.get("countryCode")),
             "isp": data.get("isp"),
             "domain": data.get("domain"),
             "usage_type": data.get("usageType"),
-            "total_reports": data.get("totalReports"),
+            "total_reports": total_reports,
             "last_reported": data.get("lastReportedAt"),
             "is_tor": data.get("isTor"),
             "message": "IP reputation retrieved."
@@ -258,6 +282,7 @@ def check_abuseipdb(ip):
 
     except (KeyError, TypeError, ValueError):
         return api_error("AbuseIPDB", "Invalid API response.")
+
 
 # -------------------------------------------------
 # 4. IPWHO - IP GEOLOCATION
@@ -332,7 +357,7 @@ def check_ip_geolocation(ip):
             "asn": connection.get("asn_number"),
             "message": "IP geolocation retrieved."
         }
-    
+
     except requests.exceptions.Timeout:
         return api_error("IPWho", "Request timed out.")
 
