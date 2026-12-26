@@ -5,6 +5,7 @@ from modules.email_parser import parse_email
 from pathlib import Path
 import uuid
 from modules.header_analyzer import analyze_headers
+from modules.url_extractor import analyze_email_urls
 
 
 app = Flask(__name__)
@@ -35,6 +36,7 @@ def home():
 
 # Email upload page
 
+
 @app.route("/upload", methods=["GET", "POST"])
 def upload_email():
 
@@ -60,42 +62,54 @@ def upload_email():
             flash("Invalid filename.", "danger")
             return redirect(url_for("upload_email"))
 
-        # Generate a unique stored filename
+        # Generate a unique filename
         stored_name = f"{uuid.uuid4().hex}.eml"
 
         file_path = Path(app.config["UPLOAD_FOLDER"]) / stored_name
 
-        # Save uploaded email
         file.save(file_path)
 
-        # Parse uploaded email
         try:
+            # Step 1: Parse the uploaded email
             email_data = parse_email(file_path)
+
+            # Step 2: Analyze email headers
             header_analysis = analyze_headers(email_data)
 
+            # Step 3: Extract and analyze URLs
+            url_analysis = analyze_email_urls(
+                email_data.get("body", "")
+            )
+
         except Exception:
-            app.logger.exception("Email parsing failed")
+            app.logger.exception("Email analysis failed")
             file_path.unlink(missing_ok=True)
-            flash("Unable to parse this email file.", "danger")
+            flash("Unable to analyze this email file.", "danger")
             return redirect(url_for("upload_email"))
 
-        # Display extracted information in terminal
+        # Display analysis in terminal
         print("\n========== EMAIL ANALYSIS ==========")
 
         for key, value in email_data.items():
             print(f"{key}: {value}")
 
+        print("\n========== HEADER ANALYSIS ==========")
+        print(header_analysis)
+
+        print("\n========== URL ANALYSIS ==========")
+        print(url_analysis)
+
         print("====================================")
 
-        # Display extracted information in browser
+        # Display results in browser
         return render_template(
             "email_results.html",
             email_data=email_data,
-            header_analysis=header_analysis
+            header_analysis=header_analysis,
+            url_analysis=url_analysis
         )
 
     return render_template("email_upload.html")
-
 
 if __name__ == "__main__":
     app.run(debug=True)
