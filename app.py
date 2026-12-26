@@ -1,115 +1,317 @@
 
-from flask import Flask, render_template, request, redirect, url_for, flash
-from werkzeug.utils import secure_filename
-from modules.email_parser import parse_email
-from pathlib import Path
+import os
 import uuid
+import logging
+
+from pathlib import Path
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash
+)
+
+from werkzeug.utils import secure_filename
+from dotenv import load_dotenv
+
+# Load environment variables from .env
+load_dotenv()
+
+# Email processing modules
+from modules.email_parser import parse_email
 from modules.header_analyzer import analyze_headers
 from modules.url_extractor import analyze_email_urls
+from modules.ip_extractor import extract_ip_addresses
 
+# Threat intelligence modules
+from modules.threat_intel import (
+    check_virustotal_url,
+    check_urlhaus,
+    check_abuseipdb,
+    check_ip_geolocation
+)
+
+
+# --------------------------------------------------
+# APPLICATION CONFIGURATION
+# --------------------------------------------------
 
 app = Flask(__name__)
 
-# Application configuration
-app.secret_key = "replace-this-with-a-random-secret"
+app.secret_key = os.getenv(
+    "FLASK_SECRET_KEY",
+    "development-only-change-this-secret"
+)
 
-# Upload configuration
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+
+# Upload directory
 UPLOAD_FOLDER = Path(app.instance_path) / "uploads"
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 ALLOWED_EXTENSIONS = {".eml"}
 
+logging.basicConfig(level=logging.INFO)
 
-# Check allowed file extension
+
+# --------------------------------------------------
+# FILE VALIDATION
+# --------------------------------------------------
+
 def allowed_file(filename):
+    """Check whether the uploaded file has an .eml extension."""
+
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
 
 
-# Dashboard route
+# --------------------------------------------------
+# DASHBOARD ROUTE
+# --------------------------------------------------
+
 @app.route("/")
 def home():
+
     return render_template("index.html")
 
 
-# Email upload page
-
+# --------------------------------------------------
+# EMAIL UPLOAD AND ANALYSIS
+# --------------------------------------------------
 
 @app.route("/upload", methods=["GET", "POST"])
 def upload_email():
 
-    if request.method == "POST":
+    if request.method == "GET":
+        return render_template("email_upload.html")
 
-        if "email_file" not in request.files:
-            flash("No file was selected.", "danger")
-            return redirect(url_for("upload_email"))
+    # Check whether a file was submitted
+    if "email_file" not in request.files:
 
-        file = request.files["email_file"]
+        flash("No file was selected.", "danger")
+        return redirect(url_for("upload_email"))
 
-        if file.filename == "":
-            flash("Please select an email file.", "warning")
-            return redirect(url_for("upload_email"))
+    file = request.files["email_file"]
 
-        if not allowed_file(file.filename):
-            flash("Only .eml files are allowed.", "danger")
-            return redirect(url_for("upload_email"))
+    # Check empty filename
+    if not file.filename:
 
-        safe_name = secure_filename(file.filename)
+        flash("Please select an email file.", "warning")
+        return redirect(url_for("upload_email"))
 
-        if not safe_name:
-            flash("Invalid filename.", "danger")
-            return redirect(url_for("upload_email"))
+    # Validate extension
+    if not allowed_file(file.filename):
 
-        # Generate a unique filename
-        stored_name = f"{uuid.uuid4().hex}.eml"
+        flash("Only .eml files are allowed.", "danger")
+        return redirect(url_for("upload_email"))
 
-        file_path = Path(app.config["UPLOAD_FOLDER"]) / stored_name
+    # Sanitize original filename
+    safe_name = secure_filename(file.filename)
 
-        file.save(file_path)
+    if not safe_name:
 
-        try:
-            # Step 1: Parse the uploaded email
-            email_data = parse_email(file_path)
+        flash("Invalid filename.", "danger")
+        return redirect(url_for("upload_email"))
 
-            # Step 2: Analyze email headers
-            header_analysis = analyze_headers(email_data)
+    # Generate a unique stored filename
+    stored_name = f"{uuid.uuid4().hex}.eml"
 
-            # Step 3: Extract and analyze URLs
-            url_analysis = analyze_email_urls(
-                email_data.get("body", "")
-            )
+    file_path = Path(app.config["UPLOAD_FOLDER"]) / stored_name
 
-        except Exception:
-            app.logger.exception("Email analysis failed")
-            file_path.unlink(missing_ok=True)
-            flash("Unable to analyze this email file.", "danger")
-            return redirect(url_for("upload_email"))
+    file.save(file_path)
 
-        # Display analysis in terminal
-        print("\n========== EMAIL ANALYSIS ==========")
+    try:
 
-        for key, value in email_data.items():
-            print(f"{key}: {value}")
+        # ------------------------------------------
+        # STEP 1: EMAIL PARSING
+        # ------------------------------------------
 
-        print("\n========== HEADER ANALYSIS ==========")
-        print(header_analysis)
+        email_data = parse_email(file_path)
 
-        print("\n========== URL ANALYSIS ==========")
-        print(url_analysis)
+        app.logger.info("Email parsing completed.")
 
-        print("====================================")
+        # ------------------------------------------
+        # STEP 2: HEADER ANALYSIS
+        # ------------------------------------------
 
-        # Display results in browser
-        return render_template(
-            "email_results.html",
-            email_data=email_data,
-            header_analysis=header_analysis,
-            url_analysis=url_analysis
+        header_analysis = analyze_headers(email_data)
+
+        app.logger.info("Header analysis completed.")
+
+        # ------------------------------------------
+        # STEP 3: URL EXTRACTION
+        # ------------------------------------------
+
+        url_analysis = analyze_email_urls(
+            email_data.get("body", "")
         )
 
-    return render_template("email_upload.html")
+        app.logger.info(
+            "Extracted %s URLs.",
+            len(url_analysis)
+        )
+
+        # ------------------------------------------
+        # STEP 4: VIRUSTOTAL AND URLHAUS
+        # ------------------------------------------
+
+        for item in url_analysis:
+
+            url = item.get("url")
+
+            # VirusTotal URL reputation
+            try:
+
+                item["virustotal"] = check_virustotal_url(url)
+
+            except Exception:
+
+                app.logger.exception(
+                    "VirusTotal lookup failed."
+                )
+
+                item["virustotal"] = {
+                    "status": "Lookup Error",
+                    "message": "Unable to retrieve VirusTotal results."
+                }
+
+            # URLhaus malware URL lookup
+            try:
+
+                item["urlhaus"] = check_urlhaus(url)
+
+            except Exception:
+
+                app.logger.exception(
+                    "URLhaus lookup failed."
+                )
+
+                item["urlhaus"] = {
+                    "status": "Lookup Error",
+                    "message": "Unable to retrieve URLhaus results."
+                }
+
+        # ------------------------------------------
+        # STEP 5: IP ADDRESS EXTRACTION
+        # ------------------------------------------
+
+        ip_addresses = extract_ip_addresses(
+            email_data,
+            url_analysis
+        )
+
+        app.logger.info(
+            "Extracted %s IP addresses.",
+            len(ip_addresses)
+        )
+
+        # ------------------------------------------
+        # STEP 6: IP REPUTATION AND GEOLOCATION
+        # ------------------------------------------
+
+        ip_analysis = []
+
+        for ip in ip_addresses:
+
+            # AbuseIPDB reputation lookup
+            try:
+
+                abuse_result = check_abuseipdb(ip)
+
+            except Exception:
+
+                app.logger.exception(
+                    "AbuseIPDB lookup failed for %s.",
+                    ip
+                )
+
+                abuse_result = {
+                    "status": "Lookup Error",
+                    "message": "Unable to retrieve AbuseIPDB results."
+                }
+
+            # IP geolocation lookup
+            try:
+
+                geo_result = check_ip_geolocation(ip)
+
+            except Exception:
+
+                app.logger.exception(
+                    "IP geolocation lookup failed for %s.",
+                    ip
+                )
+
+                geo_result = {
+                    "status": "Lookup Error",
+                    "message": "Unable to retrieve geolocation results."
+                }
+
+            ip_analysis.append({
+
+                "ip": ip,
+
+                "abuseipdb": abuse_result,
+
+                "geolocation": geo_result
+
+            })
+
+        # ------------------------------------------
+        # STEP 7: DISPLAY RESULTS IN TERMINAL
+        # ------------------------------------------
+
+        app.logger.info("========== EMAIL ANALYSIS ==========")
+
+        app.logger.info("Email data: %s", email_data)
+
+        app.logger.info("Header analysis: %s", header_analysis)
+
+        app.logger.info("URL analysis: %s", url_analysis)
+
+        app.logger.info("IP analysis: %s", ip_analysis)
+
+        # ------------------------------------------
+        # STEP 8: DISPLAY RESULTS IN BROWSER
+        # ------------------------------------------
+
+        return render_template(
+
+            "email_results.html",
+
+            email_data=email_data,
+
+            header_analysis=header_analysis,
+
+            url_analysis=url_analysis,
+
+            ip_analysis=ip_analysis
+
+        )
+
+    except Exception:
+
+        app.logger.exception("Email analysis failed.")
+
+        # Remove the uploaded file if analysis fails
+        file_path.unlink(missing_ok=True)
+
+        flash(
+            "Unable to analyze this email. Please check the application logs.",
+            "danger"
+        )
+
+        return redirect(url_for("upload_email"))
+
+
+# --------------------------------------------------
+# APPLICATION ENTRY POINT
+# --------------------------------------------------
 
 if __name__ == "__main__":
+
     app.run(debug=True)
